@@ -17,11 +17,17 @@ const GAP = 2;
 const STEP = TAB_W + GAP;
 
 /**
+ * How much of tab i sits under the lens, 0 to 1, from the lens position. Drives the magnify and the lime that the
+ * glass "catches" as it passes over each tab, so icons swell and light up mid-slide, not only when it lands.
+ */
+const under = (x: Animated.Value, i: number) =>
+  x.interpolate({ inputRange: [(i - 1) * STEP, i * STEP, (i + 1) * STEP], outputRange: [0, 1, 0], extrapolate: "clamp" });
+
+/**
  * The selected-tab lens: a pane of brighter glass over the bar that springs to the tab you pick, stretching a little
  * while it travels and settling back, like a drop of liquid. Native driver only (transform), so it stays smooth.
  */
-function GlassLens({ index }: { index: number }) {
-  const x = useRef(new Animated.Value(index * STEP)).current;
+function GlassLens({ index, x }: { index: number; x: Animated.Value }) {
   const stretch = useRef(new Animated.Value(1)).current;
   const first = useRef(true);
   useEffect(() => {
@@ -73,6 +79,7 @@ const webGlass = (el: unknown) => {
 function PillBar({ state, navigation }: BottomTabBarProps) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
+  const x = useRef(new Animated.Value(state.index * STEP)).current;
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: Math.max(insets.bottom, 12), alignItems: "center" }}>
       <View style={{ borderRadius: 999, shadowColor: "#000", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
@@ -81,7 +88,7 @@ function PillBar({ state, navigation }: BottomTabBarProps) {
           style={{ flexDirection: "row", backgroundColor: Platform.OS === "android" ? c.nav : TINT, borderWidth: 1, borderColor: "rgba(255,255,255,0.16)", borderRadius: 999, padding: 6, gap: GAP, overflow: "hidden" }}
         >
           {Platform.OS === "ios" && <BlurView intensity={30} tint="dark" style={StyleSheet.absoluteFill} />}
-          <GlassLens index={state.index} />
+          <GlassLens index={state.index} x={x} />
           {state.routes.map((route, i) => {
             const focused = state.index === i;
             const name = route.name as keyof typeof ICONS;
@@ -99,8 +106,15 @@ function PillBar({ state, navigation }: BottomTabBarProps) {
                 }}
                 style={({ pressed }) => ({ height: 52, width: TAB_W, borderRadius: 999, alignItems: "center", justifyContent: "center", gap: 3, transform: [{ scale: pressed ? 0.94 : 1 }] })}
               >
-                <Icon size={20} color={focused ? c.lime : "rgba(255,255,255,0.6)"} strokeWidth={focused ? 2.4 : 2} />
-                <Text numberOfLines={1} style={{ fontFamily: fonts.monoMedium, fontSize: 9.5, letterSpacing: 0.6, textTransform: "uppercase", color: focused ? c.lime : "rgba(255,255,255,0.55)" }}>{LABELS[name]}</Text>
+                <Animated.View style={{ alignItems: "center", gap: 3, transform: [{ scale: under(x, i).interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
+                  <Icon size={20} color="rgba(255,255,255,0.6)" strokeWidth={2} />
+                  <Text numberOfLines={1} style={{ fontFamily: fonts.monoMedium, fontSize: 9.5, letterSpacing: 0.6, textTransform: "uppercase", color: "rgba(255,255,255,0.55)" }}>{LABELS[name]}</Text>
+                  {/* The lime copy fades in under the glass, so the color travels with the lens. */}
+                  <Animated.View style={[StyleSheet.absoluteFill, { alignItems: "center", gap: 3, opacity: under(x, i) }]}>
+                    <Icon size={20} color={c.lime} strokeWidth={2.4} />
+                    <Text numberOfLines={1} style={{ fontFamily: fonts.monoMedium, fontSize: 9.5, letterSpacing: 0.6, textTransform: "uppercase", color: c.lime }}>{LABELS[name]}</Text>
+                  </Animated.View>
+                </Animated.View>
               </Pressable>
             );
           })}

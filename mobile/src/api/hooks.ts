@@ -11,7 +11,7 @@ export const keys = {
   discover: (q: string) => ["discover", q] as const,
 };
 
-export const useHome = () => useQuery({ queryKey: keys.home, queryFn: () => api<HomeView>("/api/v1/home") });
+export const useHome = (enabled = true) => useQuery({ queryKey: keys.home, queryFn: () => api<HomeView>("/api/v1/home"), enabled });
 export const useMe = () => useQuery({ queryKey: keys.me, queryFn: () => api<MeView>("/api/v1/me") });
 export const useInbox = () => useQuery({ queryKey: keys.inbox, queryFn: () => api<InboxView>("/api/v1/inbox") });
 export const useGame = (code: string, enabled = true) =>
